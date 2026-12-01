@@ -1,8 +1,8 @@
 #include "parser.hpp"
 #include <cctype>
 #include <cmath>
-#include <sstream>
 #include <algorithm>
+#include <sstream>
 
 void Parser::skipSpaces()
 {
@@ -63,19 +63,19 @@ double Parser::parseExpression()
 
 double Parser::parseTerm()
 {
-    double left = parseFactor();
+    double left = parsePower();
     while (true)
     {
         char op = peek();
         if (op == '*')
         {
             get();
-            left *= parseFactor();
+            left *= parsePower();
         }
         else if (op == '/')
         {
             get();
-            double right = parseFactor();
+            double right = parsePower();
             if (right == 0)
                 throw std::runtime_error("Division by zero");
             left /= right;
@@ -86,28 +86,35 @@ double Parser::parseTerm()
     return left;
 }
 
+double Parser::parsePower()
+{
+    double base = parseFactor();
+
+    while (peek() == '!')
+    {
+        get();
+        if (base < 0 || base != std::floor(base))
+            throw std::runtime_error("Factorial requires non-negative integer");
+        if (base > 170)
+            throw std::runtime_error("Factorial too large (max 170!)");
+        double result = 1;
+        for (int i = 2; i <= (int)base; ++i)
+            result *= i;
+        base = result;
+    }
+
+    if (peek() == '^')
+    {
+        get();
+        double exponent = parsePower();
+        return std::pow(base, exponent);
+    }
+    return base;
+}
+
 double Parser::parseFactor()
 {
     char c = peek();
-
-    // Идентификатор: функция или переменная
-    if (std::isalpha(c) || c == '_')
-    {
-        std::string name = parseIdentifier();
-        if (peek() == '(')
-        {
-            return parseFunction(name);
-        }
-        // Константы
-        if (name == "pi")
-            return 3.14159265358979323846;
-        if (name == "e")
-            return 2.71828182845904523536;
-        auto it = variables.find(name);
-        if (it == variables.end())
-            throw std::runtime_error("Unknown variable: " + name);
-        return it->second;
-    }
 
     if (c == '-')
     {
@@ -141,6 +148,10 @@ double Parser::parseFactor()
         {
             return parseFunction(name);
         }
+        if (name == "pi")
+            return 3.14159265358979323846;
+        if (name == "e")
+            return 2.71828182845904523536;
         auto it = variables.find(name);
         if (it == variables.end())
             throw std::runtime_error("Unknown variable: " + name);
@@ -176,14 +187,14 @@ std::string Parser::parseIdentifier()
 {
     size_t start = pos;
     while (pos < src->size() &&
-           (std::isalnum((*src)[pos]) || (*src)[pos] == '_'))
+           (std::isalnum((unsigned char)(*src)[pos]) || (*src)[pos] == '_'))
         ++pos;
     return src->substr(start, pos - start);
 }
 
 double Parser::parseFunction(const std::string &name)
 {
-    get(); // '('
+    get();
     double arg1 = parseExpression();
 
     double arg2 = 0;
@@ -197,7 +208,6 @@ double Parser::parseFunction(const std::string &name)
     if (get() != ')')
         throw std::runtime_error("Expected ')' after " + name);
 
-    // Одно-аргументные
     if (name == "sqrt")
         return std::sqrt(arg1);
     if (name == "sin")
@@ -213,7 +223,6 @@ double Parser::parseFunction(const std::string &name)
     if (name == "ln")
         return std::log(arg1);
 
-    // Двух-аргументные
     if (name == "pow")
     {
         if (!hasArg2)
@@ -234,7 +243,6 @@ double Parser::parseFunction(const std::string &name)
     }
     if (name == "log")
     {
-        // log(x) — натуральный, log(x, base) — по основанию
         if (hasArg2)
             return std::log(arg1) / std::log(arg2);
         return std::log(arg1);

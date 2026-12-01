@@ -8,6 +8,7 @@ class Parser
 {
 public:
     double evaluate(const std::string &expr);
+
     std::map<std::string, double> variables;
 
 private:
@@ -21,6 +22,7 @@ private:
     double parseExpression();
     double parseTerm();
     double parseFactor();
+    double parsePower();
 
     double parseNumber();
     std::string parseIdentifier();
