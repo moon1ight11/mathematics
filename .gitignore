@@ -1,0 +1,11 @@
+build/
+*.o
+*.obj
+*.exe
+calc
+
+.vscode/
+*.swp
+
+.DS_Store
+Thumbs.db
