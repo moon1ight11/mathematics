@@ -39,49 +39,39 @@ jobs:
         with:
           arch: x64
 
-      # ---------- Boost (Linux) ----------
-      - name: Install Boost (Linux)
+      # ---------- Linux: системные зависимости (OpenGL и пр.) ----------
+      - name: Install Linux deps
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libboost-all-dev libgl1-mesa-dev libxkbcommon-x11-0
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-x11-0
 
-      # ---------- Boost (Windows) ----------
-      - name: Install Boost (Windows)
-        if: matrix.os == 'windows-latest'
-        uses: MarkusJx/install-boost@v2
-        id: install-boost
+      # ---------- Кэш для Boost (FetchContent скачивает его один раз) ----------
+      - name: Cache FetchContent (Boost)
+        uses: actions/cache@v4
         with:
-          boost_version: 1.84.0
-          toolset: msvc
-          platform_version: 2022
+          path: build/_deps
+          key: fetchcontent-${{ runner.os }}-boost-1.84
 
       # ---------- Configure CMake ----------
-      - name: Configure CMake (Linux)
-        if: matrix.os == 'ubuntu-latest'
+      - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-
-      - name: Configure CMake (Windows)
-        if: matrix.os == 'windows-latest'
-        run: >
-          cmake -B build -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_CXX_FLAGS="/I${{ steps.install-boost.outputs.BOOST_ROOT }}/include"
 
       # ---------- Build ----------
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      # ---------- Deploy Qt DLL (Windows) ----------
+      # ---------- Windows: собрать DLL рядом с .exe ----------
       - name: Deploy Qt (Windows)
         if: matrix.os == 'windows-latest'
         run: windeployqt build/Release/Mathematics.exe
 
-      # ---------- Verify (Linux) ----------
+      # ---------- Linux: проверить бинарник ----------
       - name: Verify (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: ls -la build/Mathematics
 
-      # ---------- Upload ----------
+      # ---------- Загрузка артефактов ----------
       - name: Upload (Windows)
         if: matrix.os == 'windows-latest'
         uses: actions/upload-artifact@v4
