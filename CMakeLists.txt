@@ -7,7 +7,9 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-find_package(Boost REQUIRED)
+if(DEFINED ENV{BOOST_ROOT})
+    target_include_directories(Mathematics PRIVATE $ENV{BOOST_ROOT}/include)
+endif()
 
 add_executable(Mathematics
     src/main_gui.cpp
