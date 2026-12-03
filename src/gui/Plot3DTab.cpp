@@ -2,6 +2,7 @@
 #include "ExprPad.h"
 #include "Theme.h"
 #include "core/parser.hpp"
+#include "core/numerics.hpp"
 
 #include <QColor>
 #include <QFontMetrics>
@@ -731,6 +732,7 @@ Plot3DTab::Plot3DTab(QWidget *parent) : QWidget(parent)
 
     statusLabel = new QLabel("Введите z = f(x, y) и нажмите «Построить». "
                              "ЛКМ — вращение, колесо — масштаб, двойной клик — сброс.");
+    statusLabel->setWordWrap(true);
     statusLabel->setStyleSheet("color: gray;");
     layout->addWidget(statusLabel);
 
@@ -796,6 +798,34 @@ void Plot3DTab::onPlot()
 
     view->setData(z, N, N, xmin, xmax, ymin, ymax);
 
+    const double volume = num::volume(z, N, N, dx, dy);
+
+    double dfdx = std::nan("");
+    double dfdy = std::nan("");
+    if (N >= 3)
+    {
+        const int ci = N / 2;
+        const int cj = N / 2;
+        const double zl = z[size_t(cj) * N + ci - 1];
+        const double zr = z[size_t(cj) * N + ci + 1];
+        const double zd = z[size_t(cj - 1) * N + ci];
+        const double zu = z[size_t(cj + 1) * N + ci];
+        if (std::isfinite(zl) && std::isfinite(zr))
+            dfdx = (zr - zl) / (2.0 * dx);
+        if (std::isfinite(zd) && std::isfinite(zu))
+            dfdy = (zu - zd) / (2.0 * dy);
+    }
+
+    auto fmt = [](double v)
+    {
+        return std::isfinite(v) ? QString::number(v, 'g', 5) : QString("—");
+    };
+
+    QString info = QString("Построено: %1 × %2 точек").arg(N).arg(N);
+    info += QString("\nОбъём под поверхностью ≈ %1").arg(fmt(volume));
+    info += QString("\n∂f/∂x ≈ %1, ∂f/∂y ≈ %2 (в центре области)")
+                .arg(fmt(dfdx), fmt(dfdy));
+
     const int total = N * N;
     if (errors == total)
     {
@@ -804,12 +834,12 @@ void Plot3DTab::onPlot()
     }
     else if (errors > 0)
     {
-        statusLabel->setText(QString("Построено. Точек с ошибкой: %1 из %2").arg(errors).arg(total));
+        statusLabel->setText(info + QString("\nТочек с ошибкой: %1 из %2").arg(errors).arg(total));
         statusLabel->setStyleSheet("color: orange;");
     }
     else
     {
-        statusLabel->setText(QString("Построено: %1 × %2 точек").arg(N).arg(N));
+        statusLabel->setText(info);
         statusLabel->setStyleSheet("color: green;");
     }
 }

@@ -51,7 +51,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: fetchcontent-${{ runner.os }}-boost-1.84
+          key: fetchcontent-${{ runner.os }}-boost-1.88
+          restore-keys: fetchcontent-${{ runner.os }}-boost-
 
       # ---------- Configure CMake ----------
       - name: Configure CMake
@@ -85,3 +86,57 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: build/Mathematics
+
+  # ======================================================================
+  #  Релиз: на каждый пуш в main/master собираем zip и создаём/обновляем
+  #  GitHub Release. Версия берётся из CMakeLists.txt (см. RELEASE.md).
+  # ======================================================================
+  release:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from CMakeLists.txt
+        id: version
+        run: |
+          version=$(grep -oP 'project\(Mathematics VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)
+          if [ -z "$version" ]; then
+            echo "Не удалось прочитать версию из CMakeLists.txt"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release v$version"
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Package Windows
+        run: |
+          cd artifacts/Mathematics-windows
+          zip -r "../../Mathematics-${{ steps.version.outputs.version }}-windows.zip" .
+
+      - name: Package Linux
+        run: |
+          mkdir -p pkg
+          cp artifacts/Mathematics-linux/Mathematics pkg/
+          cp Readme.md CHANGELOG.md pkg/
+          cd pkg
+          zip -r "../Mathematics-${{ steps.version.outputs.version }}-linux.zip" .
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Mathematics ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: |
+            Mathematics-${{ steps.version.outputs.version }}-windows.zip
+            Mathematics-${{ steps.version.outputs.version }}-linux.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

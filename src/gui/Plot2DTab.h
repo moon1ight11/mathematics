@@ -2,6 +2,7 @@
 #include <QWidget>
 #include <QLineEdit>
 #include <QDoubleSpinBox>
+#include <QCheckBox>
 #include <QPushButton>
 #include <QLabel>
 
@@ -18,8 +19,11 @@ private slots:
 
 private:
     QLineEdit *funcInput;
+    QLineEdit *func2Input;
     QDoubleSpinBox *xMinBox;
     QDoubleSpinBox *xMaxBox;
+    QCheckBox *derivBox;
+    QCheckBox *areaBox;
     QPushButton *plotBtn;
     QLabel *statusLabel;
     PlotCanvas *canvas;

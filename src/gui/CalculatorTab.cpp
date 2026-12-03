@@ -2,11 +2,14 @@
 #include "ExprPad.h"
 #include "Theme.h"
 #include "core/parser.hpp"
+#include "core/numerics.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFont>
+#include <QGroupBox>
 #include <QSizePolicy>
 #include <QString>
+#include <algorithm>
 
 CalculatorTab::CalculatorTab(QWidget *parent) : QWidget(parent)
 {
@@ -72,6 +75,57 @@ CalculatorTab::CalculatorTab(QWidget *parent) : QWidget(parent)
     result->setStyleSheet("color: #3f5f8f;");
     layout->addWidget(result);
 
+    auto *analysis = new QGroupBox("Анализ функции");
+    auto *analysisLayout = new QVBoxLayout(analysis);
+
+    auto *kindRow = new QHBoxLayout;
+    kindRow->addWidget(new QLabel("Что найти:"));
+    analysisKind = new QComboBox;
+    analysisKind->addItems({"Корни уравнения", "Производная в точке", "Определённый интеграл"});
+    kindRow->addWidget(analysisKind, 1);
+    analysisLayout->addLayout(kindRow);
+
+    analysisInput = new QLineEdit("x^2 - 4 = 0");
+    analysisInput->setFont(QFont("Monospace", 13));
+    analysisInput->setPlaceholderText("уравнение f(x) = g(x) или функция f(x)");
+    analysisLayout->addWidget(analysisInput);
+
+    auto *rangeRow2 = new QHBoxLayout;
+    aLabel = new QLabel("от");
+    aBox = new QDoubleSpinBox;
+    aBox->setRange(-1e6, 1e6);
+    aBox->setDecimals(4);
+    aBox->setValue(-10);
+    bLabel = new QLabel("до");
+    bBox = new QDoubleSpinBox;
+    bBox->setRange(-1e6, 1e6);
+    bBox->setDecimals(4);
+    bBox->setValue(10);
+    x0Label = new QLabel("x₀ =");
+    x0Box = new QDoubleSpinBox;
+    x0Box->setRange(-1e6, 1e6);
+    x0Box->setDecimals(4);
+    x0Box->setValue(0);
+    rangeRow2->addWidget(aLabel);
+    rangeRow2->addWidget(aBox);
+    rangeRow2->addWidget(bLabel);
+    rangeRow2->addWidget(bBox);
+    rangeRow2->addWidget(x0Label);
+    rangeRow2->addWidget(x0Box);
+    rangeRow2->addStretch();
+    analysisLayout->addLayout(rangeRow2);
+
+    analyzeBtn = new QPushButton("Найти корни");
+    analysisLayout->addWidget(analyzeBtn);
+
+    analysisResult = new QLabel("Введите уравнение или функцию и нажмите кнопку");
+    analysisResult->setWordWrap(true);
+    analysisResult->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    analysisResult->setStyleSheet("color: #5b6472;");
+    analysisLayout->addWidget(analysisResult);
+
+    layout->addWidget(analysis);
+
     history = new QTextEdit;
     history->setReadOnly(true);
     history->setFont(QFont("Monospace", 11));
@@ -89,6 +143,97 @@ CalculatorTab::CalculatorTab(QWidget *parent) : QWidget(parent)
                 else if (action == "C")
                     onClear();
             });
+
+    connect(analyzeBtn, &QPushButton::clicked, this, &CalculatorTab::onAnalyze);
+    connect(analysisInput, &QLineEdit::returnPressed, this, &CalculatorTab::onAnalyze);
+    connect(analysisKind, &QComboBox::currentIndexChanged, this,
+            [this]
+            { updateAnalysisInputs(); });
+
+    updateAnalysisInputs();
+}
+
+void CalculatorTab::updateAnalysisInputs()
+{
+    const int kind = analysisKind->currentIndex();
+    const bool showRange = (kind != 1);
+    const bool showPoint = (kind == 1);
+
+    aLabel->setVisible(showRange);
+    aBox->setVisible(showRange);
+    bLabel->setVisible(showRange);
+    bBox->setVisible(showRange);
+    x0Label->setVisible(showPoint);
+    x0Box->setVisible(showPoint);
+
+    analyzeBtn->setText(kind == 0   ? "Найти корни"
+                        : kind == 1 ? "Вычислить производную"
+                                    : "Вычислить интеграл");
+}
+
+void CalculatorTab::onAnalyze()
+{
+    const QString text = analysisInput->text().trimmed();
+    if (text.isEmpty())
+        return;
+
+    const std::string raw = text.toStdString();
+    const std::string expr = num::toFunction(raw);
+    const int kind = analysisKind->currentIndex();
+
+    auto fmt = [](double v)
+    { return QString::number(v, 'g', 10); };
+
+    try
+    {
+        QString out;
+        if (kind == 0)
+        {
+            const std::vector<double> roots = num::solve(raw, aBox->value(), bBox->value());
+            if (roots.empty())
+            {
+                out = QString("Корней на [%1, %2] не найдено")
+                          .arg(fmt(aBox->value()), fmt(bBox->value()));
+            }
+            else
+            {
+                out = QString("Корни на [%1, %2] (%3): ")
+                          .arg(fmt(aBox->value()), fmt(bBox->value()))
+                          .arg(int(roots.size()));
+                const int shown = std::min<int>(int(roots.size()), 10);
+                for (int i = 0; i < shown; ++i)
+                {
+                    if (i > 0)
+                        out += "; ";
+                    out += QString("x%1 = %2").arg(i + 1).arg(fmt(roots[i]));
+                }
+                if (int(roots.size()) > shown)
+                    out += " …";
+            }
+        }
+        else if (kind == 1)
+        {
+            const double x0 = x0Box->value();
+            const double d = num::derivative(expr, x0);
+            out = QString("f′(%1) ≈ %2").arg(fmt(x0), fmt(d));
+        }
+        else
+        {
+            const double a = aBox->value();
+            const double b = bBox->value();
+            const double value = num::integral(expr, a, b);
+            out = QString("∫ от %1 до %2 f(x) dx ≈ %3")
+                      .arg(fmt(a), fmt(b), fmt(value));
+        }
+
+        analysisResult->setText(out);
+        analysisResult->setStyleSheet("color: #2f6b3a;");
+    }
+    catch (const std::exception &e)
+    {
+        analysisResult->setText("Ошибка: " + QString::fromStdString(e.what()));
+        analysisResult->setStyleSheet("color: #b4553f;");
+    }
 }
 
 void CalculatorTab::onCalculate()

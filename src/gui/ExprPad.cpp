@@ -1,5 +1,6 @@
 #include "ExprPad.h"
 
+#include <QApplication>
 #include <QFont>
 #include <QGridLayout>
 #include <QLineEdit>
@@ -37,7 +38,24 @@ ExprPad::ExprPad(QWidget *parent) : QWidget(parent)
 
 void ExprPad::setTarget(QLineEdit *edit)
 {
-    target_ = edit;
+    targets_.clear();
+    if (edit)
+        targets_.append(edit);
+}
+
+void ExprPad::addTarget(QLineEdit *edit)
+{
+    if (edit && !targets_.contains(edit))
+        targets_.append(edit);
+}
+
+QLineEdit *ExprPad::activeTarget() const
+{
+    QWidget *focused = QApplication::focusWidget();
+    for (QLineEdit *edit : targets_)
+        if (edit == focused)
+            return edit;
+    return targets_.isEmpty() ? nullptr : targets_.first();
 }
 
 void ExprPad::configureButtons(int minWidth, int minHeight, int fontPointSize)
@@ -82,28 +100,30 @@ void ExprPad::addRow(const QStringList &tokens, const QStringList &tooltips)
 
 void ExprPad::handleButton(const QString &text)
 {
+    QLineEdit *target = activeTarget();
+
     if (!isAction(text))
     {
-        if (target_)
+        if (target)
         {
-            target_->insert(text);
-            target_->setFocus();
+            target->insert(text);
+            target->setFocus();
         }
         return;
     }
 
     if (text == QStringLiteral("C"))
     {
-        if (target_)
-            target_->clear();
+        if (target)
+            target->clear();
     }
     else if (text == kBackspace)
     {
-        if (target_ && target_->cursorPosition() > 0)
+        if (target && target->cursorPosition() > 0)
         {
-            const int pos = target_->cursorPosition();
-            target_->setCursorPosition(pos - 1);
-            target_->del();
+            const int pos = target->cursorPosition();
+            target->setCursorPosition(pos - 1);
+            target->del();
         }
     }
 

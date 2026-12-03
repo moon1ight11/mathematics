@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
-project(Mathematics LANGUAGES CXX)
+# При выпуске новой версии меняйте только эту строку (см. RELEASE.md).
+project(Mathematics VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -52,9 +53,11 @@ add_executable(Mathematics
     src/gui/Plot2DTab.cpp
     src/gui/Plot3DTab.cpp
     src/core/parser.cpp
+    src/core/numerics.cpp
 )
 
 target_include_directories(Mathematics PRIVATE src)
+target_compile_definitions(Mathematics PRIVATE MATH_VERSION="${PROJECT_VERSION}")
 
 # Boost нужен только заголовочно (multiprecision), линковать нечего.
 target_link_libraries(Mathematics PRIVATE Qt6::Widgets Qt6::OpenGLWidgets ${MATH_BOOST_TARGET})
