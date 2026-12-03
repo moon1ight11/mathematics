@@ -6,7 +6,10 @@
 #include <QTableWidget>
 #include <QLabel>
 
-class SequencesTab : public QWidget {
+class SequencePlot;
+
+class SequencesTab : public QWidget
+{
     Q_OBJECT
 public:
     explicit SequencesTab(QWidget *parent = nullptr);
@@ -18,8 +21,12 @@ private slots:
 private:
     QComboBox *typeBox;
     QSpinBox *countBox;
-    QSpinBox *kBox;          
-    QLabel   *kLabel;       
+    QSpinBox *kBox;
+    QLabel *kLabel;
+    QSpinBox *startBox;
+    QLabel *startLabel;
+    QLabel *descLabel;
     QPushButton *generateBtn;
     QTableWidget *table;
+    SequencePlot *plot;
 };
