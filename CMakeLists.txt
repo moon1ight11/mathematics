@@ -7,9 +7,9 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-if(DEFINED ENV{BOOST_ROOT})
-    target_include_directories(Mathematics PRIVATE $ENV{BOOST_ROOT}/include)
-endif()
+# --- Boost: принудительно ищем в пути, который передал install-boost ---
+# CMake 4.x убрал старый FindBoost, поэтому используем CONFIG-режим
+find_package(Boost CONFIG REQUIRED)
 
 add_executable(Mathematics
     src/main_gui.cpp
