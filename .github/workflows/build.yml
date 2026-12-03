@@ -59,7 +59,9 @@ jobs:
           platform_version: 2022
 
       - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBoost_INCLUDE_DIR=${{ steps.install-boost.outputs.BOOST_ROOT }}/include
+        run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          -DBoost_INCLUDE_DIR=${{ steps.install-boost.outputs.BOOST_ROOT }}/include
 
       - name: Build
         run: cmake --build build --config Release --parallel
