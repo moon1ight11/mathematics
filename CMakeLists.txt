@@ -7,6 +7,8 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
+find_package(Boost REQUIRED)
+
 add_executable(Mathematics
     src/main_gui.cpp
     src/gui/CalculatorTab.cpp
@@ -15,4 +17,4 @@ add_executable(Mathematics
 )
 
 target_include_directories(Mathematics PRIVATE src)
-target_link_libraries(Mathematics PRIVATE Qt6::Widgets)
+target_link_libraries(Mathematics PRIVATE Qt6::Widgets Boost::boost)
